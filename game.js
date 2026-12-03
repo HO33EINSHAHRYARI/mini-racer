@@ -147,7 +147,7 @@
     const env = envs[seed % 3];
     return {
       id: `daily_${ds}`,
-      title: daysAgo === 0 ? `پیست روزانه (${ds})` : `پیست ${ds}`,
+      title: daysAgo === 0 ? 'پیست روزانه' : `پیست ${ds}`,
       env,
       seed,
       complexity: 0.28 + (seed % 18) * 0.01,
@@ -164,6 +164,7 @@
   let engineOsc2 = null;
   let engineFilter = null;
   let engineGain = null;
+  let driftGain = null;
 
   function ensureAudio() {
     if (!soundEnabled) return;
@@ -172,19 +173,19 @@
       if (!AC) return;
       audioCtx = new AC();
 
-      // Smooth muffled sine + triangle hum (never harsh or grating)
+      // Warm punchy dual-oscillator engine
       engineOsc1 = audioCtx.createOscillator();
       engineOsc2 = audioCtx.createOscillator();
       engineFilter = audioCtx.createBiquadFilter();
       engineGain = audioCtx.createGain();
 
-      engineOsc1.type = 'sine';
-      engineOsc2.type = 'triangle';
+      engineOsc1.type = 'triangle';
+      engineOsc2.type = 'sawtooth';
       engineOsc1.frequency.value = 54;
       engineOsc2.frequency.value = 81;
 
       engineFilter.type = 'lowpass';
-      engineFilter.frequency.value = 180;
+      engineFilter.frequency.value = 220;
 
       engineGain.gain.value = 0.0;
       engineOsc1.connect(engineFilter);
@@ -193,6 +194,27 @@
       engineGain.connect(audioCtx.destination);
       engineOsc1.start();
       engineOsc2.start();
+
+      // Smooth bandpass tire drift squeal
+      const bufSize = audioCtx.sampleRate * 1.5;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const out = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) out[i] = Math.random() * 2 - 1;
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
+
+      const driftBand = audioCtx.createBiquadFilter();
+      driftBand.type = 'bandpass';
+      driftBand.frequency.value = 1450;
+      driftBand.Q.value = 3.5;
+
+      driftGain = audioCtx.createGain();
+      driftGain.gain.value = 0;
+      noiseSrc.connect(driftBand);
+      driftBand.connect(driftGain);
+      driftGain.connect(audioCtx.destination);
+      noiseSrc.start();
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }
@@ -239,8 +261,9 @@
     if (lbl) lbl.textContent = soundEnabled ? 'صدا' : 'بی‌صدا';
     const btn = document.getElementById('btnSound');
     if (btn) btn.style.opacity = soundEnabled ? '1' : '0.55';
-    if (!soundEnabled && engineGain && audioCtx) {
-      engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
+    if (!soundEnabled && audioCtx) {
+      if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
+      if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
     }
   };
 
@@ -823,14 +846,20 @@
       }
     }
 
-    // Clean warm engine purr
+    // Dynamic engine & drift audio (volume & pitch scale with speed)
     if (engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
       const ratio = Math.min(1, car.speed / 600);
-      const baseFreq = 46 + ratio * 68;
+      const gearMod = (ratio * 4) % 1;
+      const baseFreq = 50 + ratio * 85 + gearMod * 12;
       engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.05);
       engineOsc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.05);
-      engineFilter.frequency.setTargetAtTime(160 + ratio * 280, audioCtx.currentTime, 0.06);
-      engineGain.gain.setTargetAtTime(0.011 + ratio * 0.012, audioCtx.currentTime, 0.06);
+      engineFilter.frequency.setTargetAtTime(170 + ratio * 510, audioCtx.currentTime, 0.06);
+      engineGain.gain.setTargetAtTime(0.008 + ratio * 0.028, audioCtx.currentTime, 0.06);
+
+      if (driftGain) {
+        const wantDrift = (car.drifting && car.speed > 210) ? 0.018 : 0;
+        driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.05);
+      }
     }
 
     // Update HUD
@@ -862,7 +891,10 @@
 
   function triggerBusted() {
     racePhase = 'finished';
-    if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    if (audioCtx) {
+      if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    }
     document.getElementById('sirenVignette').classList.remove('active');
     softBumpSound();
 
@@ -879,7 +911,10 @@
   async function finishRace() {
     racePhase = 'finished';
     const finalMs = Math.round(raceElapsedMs);
-    if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    if (audioCtx) {
+      if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    }
     document.getElementById('sirenVignette').classList.remove('active');
     softBeep(523, 0.1, 0.07);
     setTimeout(() => softBeep(784, 0.18, 0.08), 110);
@@ -1528,7 +1563,10 @@
 
   window.openMainMenu = function () {
     racePhase = 'menu';
-    if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    if (audioCtx) {
+      if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    }
     document.getElementById('sirenVignette').classList.remove('active');
     const policeBar = document.getElementById('policeHudBar');
     if (policeBar) policeBar.classList.remove('visible');
