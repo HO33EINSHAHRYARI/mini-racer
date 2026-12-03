@@ -157,24 +157,62 @@
     };
   }
 
-  // ==================== CLEAN, WARM SOUND SYNTH (WEB AUDIO) ====================
+  // ==================== REALISTIC SAMPLE-BASED ENGINE & DRIFT AUDIO ====================
   let audioCtx = null;
   let soundEnabled = true;
-  let engineSub = null;
-  let engineOsc1 = null;
-  let engineOsc2 = null;
+  let engineSrc = null;
   let engineFilter = null;
   let engineGain = null;
+  let driftSrc = null;
   let driftGain = null;
 
-  function makeExhaustCurve() {
-    const n = 256;
-    const curve = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
-      curve[i] = Math.tanh(x * 2.4);
+  function buildCombustionEngineBuffer(ctx) {
+    const sr = ctx.sampleRate;
+    const dur = 2.0;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+
+    // Pre-render 4-cylinder 4-stroke combustion pulses (~38 Hz firing rate at base)
+    const fireHz = 38;
+    const period = sr / fireHz;
+    let phase = 0;
+    let lp1 = 0, lp2 = 0;
+    for (let i = 0; i < len; i++) {
+      phase += 1;
+      if (phase >= period) phase -= period;
+      const t = phase / period;
+      // Sharp combustion thump + exhaust decay
+      const pulse = Math.exp(-t * 6.5) * Math.sin(t * Math.PI * 3.0) + 0.35 * Math.sin(t * Math.PI * 2);
+      const grit = (Math.random() * 2 - 1) * 0.14 * Math.exp(-t * 4);
+      const raw = pulse + grit;
+      // Two-stage exhaust resonance smoothing
+      lp1 += (raw - lp1) * 0.18;
+      lp2 += (lp1 - lp2) * 0.28;
+      data[i] = Math.tanh(lp2 * 1.4) * 0.65;
     }
-    return curve;
+    return buf;
+  }
+
+  function buildTireSkidBuffer(ctx) {
+    const sr = ctx.sampleRate;
+    const dur = 1.5;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+
+    // Modulated rubber-on-asphalt stick-slip resonance
+    let b0 = 0, b1 = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const mod = 0.7 + 0.3 * Math.sin(t * 28.0);
+      const n = (Math.random() * 2 - 1) * mod;
+      const squeal = Math.sin(t * Math.PI * 2 * (1120 + 65 * Math.sin(t * 17))) * 0.28;
+      b0 += (n - b0) * 0.22;
+      b1 += (b0 - b1) * 0.35;
+      data[i] = Math.tanh((b1 * 0.9 + squeal * 0.55) * 1.2) * 0.5;
+    }
+    return buf;
   }
 
   function ensureAudio() {
@@ -184,64 +222,39 @@
       if (!AC) return;
       audioCtx = new AC();
 
-      // 3-layer realistic sports exhaust (sub-bass + main + harmonic) through warm saturation
-      engineSub = audioCtx.createOscillator();
-      engineOsc1 = audioCtx.createOscillator();
-      engineOsc2 = audioCtx.createOscillator();
-      const shaper = audioCtx.createWaveShaper();
-      shaper.curve = makeExhaustCurve();
+      engineSrc = audioCtx.createBufferSource();
+      engineSrc.buffer = buildCombustionEngineBuffer(audioCtx);
+      engineSrc.loop = true;
+      engineSrc.playbackRate.value = 0.7;
+
       engineFilter = audioCtx.createBiquadFilter();
-      engineGain = audioCtx.createGain();
-
-      engineSub.type = 'sine';
-      engineOsc1.type = 'sine';
-      engineOsc2.type = 'triangle';
-      engineSub.frequency.value = 32;
-      engineOsc1.frequency.value = 64;
-      engineOsc2.frequency.value = 96;
-
       engineFilter.type = 'lowpass';
-      engineFilter.frequency.value = 210;
-      engineFilter.Q.value = 0.8;
+      engineFilter.frequency.value = 420;
 
-      engineGain.gain.value = 0.0;
-      engineSub.connect(shaper);
-      engineOsc1.connect(shaper);
-      engineOsc2.connect(shaper);
-      shaper.connect(engineFilter);
+      engineGain = audioCtx.createGain();
+      engineGain.gain.value = 0;
+
+      engineSrc.connect(engineFilter);
       engineFilter.connect(engineGain);
       engineGain.connect(audioCtx.destination);
-      engineSub.start();
-      engineOsc1.start();
-      engineOsc2.start();
+      engineSrc.start();
 
-      // Dual-bandpass realistic rubber tire squeal
-      const bufSize = audioCtx.sampleRate * 1.5;
-      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-      const out = noiseBuf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) out[i] = Math.random() * 2 - 1;
-      const noiseSrc = audioCtx.createBufferSource();
-      noiseSrc.buffer = noiseBuf;
-      noiseSrc.loop = true;
+      driftSrc = audioCtx.createBufferSource();
+      driftSrc.buffer = buildTireSkidBuffer(audioCtx);
+      driftSrc.loop = true;
 
-      const band1 = audioCtx.createBiquadFilter();
-      band1.type = 'lowpass';
-      band1.frequency.value = 650;
-      band1.Q.value = 0.9;
-
-      const band2 = audioCtx.createBiquadFilter();
-      band2.type = 'bandpass';
-      band2.frequency.value = 420;
-      band2.Q.value = 1.2;
+      const driftFilter = audioCtx.createBiquadFilter();
+      driftFilter.type = 'bandpass';
+      driftFilter.frequency.value = 1150;
+      driftFilter.Q.value = 1.6;
 
       driftGain = audioCtx.createGain();
       driftGain.gain.value = 0;
-      noiseSrc.connect(band1);
-      noiseSrc.connect(band2);
-      band1.connect(driftGain);
-      band2.connect(driftGain);
+
+      driftSrc.connect(driftFilter);
+      driftFilter.connect(driftGain);
       driftGain.connect(audioCtx.destination);
-      noiseSrc.start();
+      driftSrc.start();
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }
@@ -873,19 +886,17 @@
       }
     }
 
-    // Warm, smooth engine purr & soft tire slide (scales with speed)
-    if (engineSub && engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
+    // Dynamic pitch-shifted combustion engine & tire skid audio
+    if (engineSrc && engineFilter && engineGain && soundEnabled && audioCtx) {
       const ratio = Math.min(1, car.speed / 600);
       const gearMod = (ratio * 4) % 1;
-      const baseFreq = 45 + ratio * 62 + gearMod * 8;
-      engineSub.frequency.setTargetAtTime(baseFreq * 0.5, audioCtx.currentTime, 0.06);
-      engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.06);
-      engineOsc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.06);
-      engineFilter.frequency.setTargetAtTime(180 + ratio * 220, audioCtx.currentTime, 0.07);
-      engineGain.gain.setTargetAtTime(0.006 + ratio * 0.015, audioCtx.currentTime, 0.07);
+      const rate = 0.65 + ratio * 1.35 + gearMod * 0.14;
+      engineSrc.playbackRate.setTargetAtTime(rate, audioCtx.currentTime, 0.06);
+      engineFilter.frequency.setTargetAtTime(320 + ratio * 750, audioCtx.currentTime, 0.07);
+      engineGain.gain.setTargetAtTime(0.035 + ratio * 0.09, audioCtx.currentTime, 0.07);
 
       if (driftGain) {
-        const wantDrift = (car.drifting && car.speed > 220) ? 0.012 : 0;
+        const wantDrift = (car.drifting && car.speed > 210) ? 0.085 : 0;
         driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.06);
       }
     }
