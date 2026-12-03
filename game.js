@@ -194,15 +194,15 @@
       engineGain = audioCtx.createGain();
 
       engineSub.type = 'sine';
-      engineOsc1.type = 'sawtooth';
+      engineOsc1.type = 'sine';
       engineOsc2.type = 'triangle';
-      engineSub.frequency.value = 28;
-      engineOsc1.frequency.value = 56;
-      engineOsc2.frequency.value = 84;
+      engineSub.frequency.value = 32;
+      engineOsc1.frequency.value = 64;
+      engineOsc2.frequency.value = 96;
 
       engineFilter.type = 'lowpass';
-      engineFilter.frequency.value = 240;
-      engineFilter.Q.value = 1.6;
+      engineFilter.frequency.value = 210;
+      engineFilter.Q.value = 0.8;
 
       engineGain.gain.value = 0.0;
       engineSub.connect(shaper);
@@ -225,14 +225,14 @@
       noiseSrc.loop = true;
 
       const band1 = audioCtx.createBiquadFilter();
-      band1.type = 'bandpass';
-      band1.frequency.value = 980;
-      band1.Q.value = 4.2;
+      band1.type = 'lowpass';
+      band1.frequency.value = 650;
+      band1.Q.value = 0.9;
 
       const band2 = audioCtx.createBiquadFilter();
       band2.type = 'bandpass';
-      band2.frequency.value = 1850;
-      band2.Q.value = 5.0;
+      band2.frequency.value = 420;
+      band2.Q.value = 1.2;
 
       driftGain = audioCtx.createGain();
       driftGain.gain.value = 0;
@@ -873,8 +873,22 @@
       }
     }
 
-    // Continuous engine/drift oscillators disabled to keep audio clean & non-fatiguing;
-    // crisp event sounds (countdown, lap, finish, wall thump) remain active.
+    // Warm, smooth engine purr & soft tire slide (scales with speed)
+    if (engineSub && engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
+      const ratio = Math.min(1, car.speed / 600);
+      const gearMod = (ratio * 4) % 1;
+      const baseFreq = 45 + ratio * 62 + gearMod * 8;
+      engineSub.frequency.setTargetAtTime(baseFreq * 0.5, audioCtx.currentTime, 0.06);
+      engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.06);
+      engineOsc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.06);
+      engineFilter.frequency.setTargetAtTime(180 + ratio * 220, audioCtx.currentTime, 0.07);
+      engineGain.gain.setTargetAtTime(0.006 + ratio * 0.015, audioCtx.currentTime, 0.07);
+
+      if (driftGain) {
+        const wantDrift = (car.drifting && car.speed > 220) ? 0.012 : 0;
+        driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.06);
+      }
+    }
 
     // Update HUD
     document.getElementById('hudTimer').textContent = formatTime(raceElapsedMs);
