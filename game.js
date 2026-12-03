@@ -873,22 +873,8 @@
       }
     }
 
-    // Dynamic 3-layer exhaust & dual-band drift audio
-    if (engineSub && engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
-      const ratio = Math.min(1, car.speed / 600);
-      const gearMod = (ratio * 4.5) % 1;
-      const baseFreq = 48 + ratio * 82 + gearMod * 14;
-      engineSub.frequency.setTargetAtTime(baseFreq * 0.5, audioCtx.currentTime, 0.05);
-      engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.05);
-      engineOsc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.05);
-      engineFilter.frequency.setTargetAtTime(160 + ratio * 580, audioCtx.currentTime, 0.06);
-      engineGain.gain.setTargetAtTime(0.010 + ratio * 0.032, audioCtx.currentTime, 0.06);
-
-      if (driftGain) {
-        const wantDrift = (car.drifting && car.speed > 210) ? 0.022 : 0;
-        driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.05);
-      }
-    }
+    // Continuous engine/drift oscillators disabled to keep audio clean & non-fatiguing;
+    // crisp event sounds (countdown, lap, finish, wall thump) remain active.
 
     // Update HUD
     document.getElementById('hudTimer').textContent = formatTime(raceElapsedMs);
