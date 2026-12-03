@@ -224,11 +224,14 @@
 
         .modal-card {
             width: 100%; max-width: 880px; max-height: 90dvh;
-            background: linear-gradient(180deg, #161c2e 0%, #0f1422 100%);
+            background:
+                radial-gradient(circle at 85% 10%, rgba(255, 69, 0, 0.11), transparent 45%),
+                radial-gradient(circle at 15% 90%, rgba(56, 189, 248, 0.08), transparent 45%),
+                linear-gradient(180deg, #161d31 0%, #0d111d 100%);
             border: 1px solid rgba(255,255,255,0.16);
             border-bottom: 4px solid #05070c;
-            border-radius: 24px;
-            box-shadow: 0 28px 70px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.14);
+            border-radius: 26px;
+            box-shadow: 0 32px 85px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.16);
             display: flex; flex-direction: column; overflow: hidden;
         }
 
@@ -277,7 +280,7 @@
 
         /* Segmented Tabs (Desktop top, Mobile native bottom nav!) */
         .menu-tabs {
-            display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
             padding: 10px 16px;
             border-bottom: 1px solid rgba(255,255,255,0.08);
             background: rgba(8, 11, 18, 0.55);
@@ -317,13 +320,15 @@
 
         /* Embossed Heroes & Cards */
         .daily-hero, .police-hero {
-            background: linear-gradient(160deg, #1f2740 0%, #151b2d 100%);
-            border: 1px solid rgba(255, 105, 45, 0.45);
-            border-bottom: 4px solid #070a12;
-            border-radius: 18px; padding: 14px 16px;
+            background:
+                radial-gradient(circle at 10% 20%, rgba(255, 95, 25, 0.16), transparent 55%),
+                linear-gradient(160deg, #212a45 0%, #141a2c 100%);
+            border: 1px solid rgba(255, 115, 50, 0.5);
+            border-bottom: 4px solid #06080f;
+            border-radius: 20px; padding: 15px 17px;
             display: flex; align-items: center; justify-content: space-between; gap: 14px;
             margin-bottom: 16px;
-            box-shadow: 0 12px 26px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.14);
+            box-shadow: 0 14px 30px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.18);
         }
         .police-hero {
             border-color: rgba(59, 130, 246, 0.5);
@@ -687,10 +692,6 @@
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                     <span>کمپین</span>
                 </button>
-                <button type="button" class="menu-tab tab-police" onclick="switchMenuTab('police', this)">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    <span>تعقیب پلیس</span>
-                </button>
                 <button type="button" class="menu-tab" onclick="switchMenuTab('garage', this)">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
                     <span>گاراژ</span>
@@ -733,28 +734,6 @@
                     </div>
                     <div class="campaign-progress-bar"><div class="campaign-progress-fill" id="campaignProgressFill"></div></div>
                     <div class="grid-cards" id="campaignGrid"></div>
-                </div>
-
-                <!-- Police Chase Tab -->
-                <div id="tabPolice" style="display:none;">
-                    <div class="police-hero">
-                        <div class="daily-hero-left">
-                            <div class="daily-preview-box" style="border-color:rgba(59,130,246,0.45);">
-                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4" stroke="#ef4444"/></svg>
-                            </div>
-                            <div style="min-width:0;">
-                                <div style="font-size:0.73rem;color:#93c5fd;font-weight:800;margin-bottom:2px;">حالت ویژه تعقیب و گریز</div>
-                                <h2 style="font-size:1.1rem;font-weight:800;">فرار از واحدهای پلیس</h2>
-                                <p style="font-size:0.77rem;color:var(--muted);margin-top:3px;">۲ دور کامل بدون دستگیری فرار کن! اگر پلیس سرعتت را بگیرد و محاصره شوی، دستگیر می‌شوی.</p>
-                            </div>
-                        </div>
-                        <button type="button" class="btn-police" onclick="startPoliceStage(0)">
-                            <span>شروع تعقیب شبانه</span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
-                        </button>
-                    </div>
-                    <div style="font-size:0.82rem;font-weight:700;margin-bottom:9px;color:var(--muted);">انتخاب عملیات تعقیب پلیسی</div>
-                    <div class="grid-cards" id="policeGrid" style="grid-template-columns:repeat(2, minmax(0, 1fr));"></div>
                 </div>
 
                 <!-- Garage Tab -->

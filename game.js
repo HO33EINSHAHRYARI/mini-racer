@@ -1674,7 +1674,6 @@
     if (btn) btn.classList.add('active');
     document.getElementById('tabDaily').style.display = tab === 'daily' ? '' : 'none';
     document.getElementById('tabCampaign').style.display = tab === 'campaign' ? '' : 'none';
-    document.getElementById('tabPolice').style.display = tab === 'police' ? '' : 'none';
     document.getElementById('tabGarage').style.display = tab === 'garage' ? '' : 'none';
     document.getElementById('tabLeaderboard').style.display = tab === 'leaderboard' ? '' : 'none';
     if (tab === 'leaderboard') {
