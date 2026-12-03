@@ -160,11 +160,22 @@
   // ==================== CLEAN, WARM SOUND SYNTH (WEB AUDIO) ====================
   let audioCtx = null;
   let soundEnabled = true;
+  let engineSub = null;
   let engineOsc1 = null;
   let engineOsc2 = null;
   let engineFilter = null;
   let engineGain = null;
   let driftGain = null;
+
+  function makeExhaustCurve() {
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * 2.4);
+    }
+    return curve;
+  }
 
   function ensureAudio() {
     if (!soundEnabled) return;
@@ -173,29 +184,38 @@
       if (!AC) return;
       audioCtx = new AC();
 
-      // Warm punchy dual-oscillator engine
+      // 3-layer realistic sports exhaust (sub-bass + main + harmonic) through warm saturation
+      engineSub = audioCtx.createOscillator();
       engineOsc1 = audioCtx.createOscillator();
       engineOsc2 = audioCtx.createOscillator();
+      const shaper = audioCtx.createWaveShaper();
+      shaper.curve = makeExhaustCurve();
       engineFilter = audioCtx.createBiquadFilter();
       engineGain = audioCtx.createGain();
 
-      engineOsc1.type = 'triangle';
-      engineOsc2.type = 'sawtooth';
-      engineOsc1.frequency.value = 54;
-      engineOsc2.frequency.value = 81;
+      engineSub.type = 'sine';
+      engineOsc1.type = 'sawtooth';
+      engineOsc2.type = 'triangle';
+      engineSub.frequency.value = 28;
+      engineOsc1.frequency.value = 56;
+      engineOsc2.frequency.value = 84;
 
       engineFilter.type = 'lowpass';
-      engineFilter.frequency.value = 220;
+      engineFilter.frequency.value = 240;
+      engineFilter.Q.value = 1.6;
 
       engineGain.gain.value = 0.0;
-      engineOsc1.connect(engineFilter);
-      engineOsc2.connect(engineFilter);
+      engineSub.connect(shaper);
+      engineOsc1.connect(shaper);
+      engineOsc2.connect(shaper);
+      shaper.connect(engineFilter);
       engineFilter.connect(engineGain);
       engineGain.connect(audioCtx.destination);
+      engineSub.start();
       engineOsc1.start();
       engineOsc2.start();
 
-      // Smooth bandpass tire drift squeal
+      // Dual-bandpass realistic rubber tire squeal
       const bufSize = audioCtx.sampleRate * 1.5;
       const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
       const out = noiseBuf.getChannelData(0);
@@ -204,15 +224,22 @@
       noiseSrc.buffer = noiseBuf;
       noiseSrc.loop = true;
 
-      const driftBand = audioCtx.createBiquadFilter();
-      driftBand.type = 'bandpass';
-      driftBand.frequency.value = 1450;
-      driftBand.Q.value = 3.5;
+      const band1 = audioCtx.createBiquadFilter();
+      band1.type = 'bandpass';
+      band1.frequency.value = 980;
+      band1.Q.value = 4.2;
+
+      const band2 = audioCtx.createBiquadFilter();
+      band2.type = 'bandpass';
+      band2.frequency.value = 1850;
+      band2.Q.value = 5.0;
 
       driftGain = audioCtx.createGain();
       driftGain.gain.value = 0;
-      noiseSrc.connect(driftBand);
-      driftBand.connect(driftGain);
+      noiseSrc.connect(band1);
+      noiseSrc.connect(band2);
+      band1.connect(driftGain);
+      band2.connect(driftGain);
       driftGain.connect(audioCtx.destination);
       noiseSrc.start();
     }
@@ -846,18 +873,19 @@
       }
     }
 
-    // Dynamic engine & drift audio (volume & pitch scale with speed)
-    if (engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
+    // Dynamic 3-layer exhaust & dual-band drift audio
+    if (engineSub && engineOsc1 && engineOsc2 && engineFilter && engineGain && soundEnabled && audioCtx) {
       const ratio = Math.min(1, car.speed / 600);
-      const gearMod = (ratio * 4) % 1;
-      const baseFreq = 50 + ratio * 85 + gearMod * 12;
+      const gearMod = (ratio * 4.5) % 1;
+      const baseFreq = 48 + ratio * 82 + gearMod * 14;
+      engineSub.frequency.setTargetAtTime(baseFreq * 0.5, audioCtx.currentTime, 0.05);
       engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.05);
       engineOsc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.05);
-      engineFilter.frequency.setTargetAtTime(170 + ratio * 510, audioCtx.currentTime, 0.06);
-      engineGain.gain.setTargetAtTime(0.008 + ratio * 0.028, audioCtx.currentTime, 0.06);
+      engineFilter.frequency.setTargetAtTime(160 + ratio * 580, audioCtx.currentTime, 0.06);
+      engineGain.gain.setTargetAtTime(0.010 + ratio * 0.032, audioCtx.currentTime, 0.06);
 
       if (driftGain) {
-        const wantDrift = (car.drifting && car.speed > 210) ? 0.018 : 0;
+        const wantDrift = (car.drifting && car.speed > 210) ? 0.022 : 0;
         driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.05);
       }
     }
