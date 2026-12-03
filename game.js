@@ -1018,7 +1018,7 @@
     }
   }
 
-  // ==================== 2.5D PARALLAX-EXTRUDED SUPERCAR RENDERER ====================
+  // ==================== ULTRA-PRO OPEN-WHEEL FORMULA / BUGGY RENDERER ====================
   function drawCarSprite(cCtx, x, y, angle, skin, wheelAngle, alpha = 1, label = null, isPoliceUnit = false) {
     cCtx.save();
     cCtx.globalAlpha = alpha;
@@ -1026,169 +1026,160 @@
     cCtx.rotate(angle);
     cCtx.scale(1.16, 1.16);
 
+    const baseCol = isPoliceUnit ? '#1e293b' : skin.color;
+    const accentCol = isPoliceUnit ? '#3b82f6' : skin.stripe;
+
     // 1. Soft Ground Contact Shadow
-    cCtx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    cCtx.fillStyle = 'rgba(0, 0, 0, 0.50)';
     cCtx.beginPath();
-    cCtx.ellipse(0, 1.5, 22.5, 13.5, 0, 0, Math.PI * 2);
+    cCtx.ellipse(0, 1.5, 22, 14.5, 0, 0, Math.PI * 2);
     cCtx.fill();
 
-    // 2. Police Siren Asphalt Halo (flashing red & blue for patrol cruisers!)
-    if (isPoliceUnit && alpha > 0.7) {
-      const flash = Math.floor(performance.now() / 130) % 2 === 0;
-      const halo = cCtx.createRadialGradient(0, 0, 6, 0, 0, 44);
-      halo.addColorStop(0, flash ? 'rgba(239, 68, 68, 0.36)' : 'rgba(59, 130, 246, 0.36)');
-      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      cCtx.fillStyle = halo;
-      cCtx.beginPath();
-      cCtx.arc(0, 0, 44, 0, Math.PI * 2);
-      cCtx.fill();
+    // 2. Exposed Suspension Wishbones (A-Arms)
+    cCtx.strokeStyle = '#64748b';
+    cCtx.lineWidth = 1.9;
+    cCtx.lineCap = 'round';
+    cCtx.beginPath();
+    // Front A-arms
+    cCtx.moveTo(9, -4); cCtx.lineTo(11.5, -12.5);
+    cCtx.moveTo(14, -3); cCtx.lineTo(11.5, -12.5);
+    cCtx.moveTo(9, 4); cCtx.lineTo(11.5, 12.5);
+    cCtx.moveTo(14, 3); cCtx.lineTo(11.5, 12.5);
+    // Rear A-arms
+    cCtx.moveTo(-7, -5); cCtx.lineTo(-11.5, -13);
+    cCtx.moveTo(-14, -4); cCtx.lineTo(-11.5, -13);
+    cCtx.moveTo(-7, 5); cCtx.lineTo(-11.5, 13);
+    cCtx.moveTo(-14, 4); cCtx.lineTo(-11.5, 13);
+    cCtx.stroke();
+
+    // 3. 4 Chunky Open-Wheel Tires (with tread & crisp dark outline)
+    for (const wy of [-13.2, 13.2]) {
+      cCtx.fillStyle = '#070a12';
+      roundRect(cCtx, -16.5, wy - 2.9, 10.2, 5.8, 1.8); cCtx.fill();
+      cCtx.fillStyle = '#273043';
+      roundRect(cCtx, -15.7, wy - 2.2, 8.6, 4.4, 1.2); cCtx.fill();
+      cCtx.fillStyle = 'rgba(255,255,255,0.16)';
+      cCtx.fillRect(-14, wy - 1.5, 1.4, 3);
+      cCtx.fillRect(-10.5, wy - 1.5, 1.4, 3);
     }
-
-    // 3. 4 Tires with Sidewall Highlight (Front wheels steer!)
-    cCtx.fillStyle = '#070a12';
-    roundRect(cCtx, -15, -13.6, 10, 4.4, 1.4); cCtx.fill();
-    roundRect(cCtx, -15, 9.2, 10, 4.4, 1.4); cCtx.fill();
-    cCtx.fillStyle = 'rgba(255,255,255,0.16)';
-    cCtx.fillRect(-13, -12.6, 6, 1);
-    cCtx.fillRect(-13, 11.6, 6, 1);
-
-    for (const wy of [-11.4, 11.4]) {
+    for (const wy of [-12.6, 12.6]) {
       cCtx.save();
-      cCtx.translate(10.5, wy);
+      cCtx.translate(11.5, wy);
       cCtx.rotate(wheelAngle);
       cCtx.fillStyle = '#070a12';
-      roundRect(cCtx, -5, -2.2, 10, 4.4, 1.4); cCtx.fill();
-      cCtx.fillStyle = 'rgba(255,255,255,0.18)';
-      cCtx.fillRect(-3, -1.2, 6, 1);
+      roundRect(cCtx, -4.8, -2.6, 9.6, 5.2, 1.6); cCtx.fill();
+      cCtx.fillStyle = '#273043';
+      roundRect(cCtx, -4.1, -1.9, 8.2, 3.8, 1.1); cCtx.fill();
+      cCtx.fillStyle = 'rgba(255,255,255,0.16)';
+      cCtx.fillRect(-2, -1.2, 1.2, 2.4);
+      cCtx.fillRect(1, -1.2, 1.2, 2.4);
       cCtx.restore();
     }
 
-    // 4. Front Carbon Splitter & Rear Diffuser + Twin Exhausts
-    cCtx.fillStyle = '#0f172a';
-    roundRect(cCtx, 14, -10.2, 7.5, 20.4, 3); cCtx.fill();
-    roundRect(cCtx, -21, -9.8, 5, 19.6, 2); cCtx.fill();
+    // 4. Front Wing + Endplates
+    cCtx.fillStyle = '#070a12';
+    roundRect(cCtx, 15.2, -11.2, 5.4, 22.4, 1.8); cCtx.fill();
+    cCtx.fillStyle = shadeColor(baseCol, -24);
+    roundRect(cCtx, 15.8, -10.4, 4.2, 20.8, 1.3); cCtx.fill();
+    cCtx.fillStyle = accentCol;
+    cCtx.fillRect(15.8, -10.4, 4.2, 2.0);
+    cCtx.fillRect(15.8, 8.4, 4.2, 2.0);
 
-    cCtx.fillStyle = '#94a3b8';
-    cCtx.fillRect(-22.2, -6.4, 2.8, 2.4);
-    cCtx.fillRect(-22.2, 4.0, 2.8, 2.4);
+    // 5. Rear Wing + Endplates + Central F1 Rain Light
+    cCtx.fillStyle = '#070a12';
+    roundRect(cCtx, -20.5, -11.8, 5.2, 23.6, 1.8); cCtx.fill();
+    cCtx.fillStyle = shadeColor(baseCol, -30);
+    roundRect(cCtx, -19.8, -11.0, 3.8, 22.0, 1.2); cCtx.fill();
+    cCtx.fillStyle = accentCol;
+    cCtx.fillRect(-19.8, -11.0, 3.8, 2.1);
+    cCtx.fillRect(-19.8, 8.9, 3.8, 2.1);
+    cCtx.fillStyle = '#ef4444';
+    cCtx.fillRect(-20.6, -1.4, 1.8, 2.8);
 
-    // 5. Lower 3D Chassis Depth Layer
-    cCtx.fillStyle = isPoliceUnit ? '#020617' : shadeColor(skin.color, -55);
+    // 6. Sculpted Sidepods (Hourglass Open-Wheel Body)
+    const podGrad = cCtx.createLinearGradient(0, -10, 0, 10);
+    podGrad.addColorStop(0, shadeColor(baseCol, 28));
+    podGrad.addColorStop(0.5, baseCol);
+    podGrad.addColorStop(1, shadeColor(baseCol, -34));
+
+    cCtx.fillStyle = '#070a12';
     cCtx.beginPath();
-    cCtx.moveTo(-19, -11.4);
-    cCtx.lineTo(13, -11.4);
-    cCtx.quadraticCurveTo(21, -10.5, 21.5, 0);
-    cCtx.quadraticCurveTo(21, 10.5, 13, 11.4);
-    cCtx.lineTo(-19, 11.4);
+    cCtx.moveTo(-14.5, -7.2);
+    cCtx.quadraticCurveTo(-4, -10.8, 5, -8.5);
+    cCtx.lineTo(8, -4.5);
+    cCtx.lineTo(8, 4.5);
+    cCtx.lineTo(5, 8.5);
+    cCtx.quadraticCurveTo(-4, 10.8, -14.5, 7.2);
     cCtx.closePath();
     cCtx.fill();
 
-    // 6. Sculpted Aerodynamic Upper Body (tapered supercar silhouette + metallic clearcoat)
-    if (isPoliceUnit || skin.style === 'police') {
-      cCtx.fillStyle = '#0f172a';
-      cCtx.beginPath();
-      cCtx.moveTo(-18.5, -10.5);
-      cCtx.lineTo(12.5, -10.5);
-      cCtx.quadraticCurveTo(20, -9.5, 20.5, 0);
-      cCtx.quadraticCurveTo(20, 9.5, 12.5, 10.5);
-      cCtx.lineTo(-18.5, 10.5);
-      cCtx.closePath();
-      cCtx.fill();
-
-      cCtx.fillStyle = '#f8fafc';
-      roundRect(cCtx, -5.5, -10.2, 13.5, 20.4, 2); cCtx.fill();
-    } else {
-      const bodyGrad = cCtx.createLinearGradient(0, -11, 0, 11);
-      bodyGrad.addColorStop(0, shadeColor(skin.color, 42));
-      bodyGrad.addColorStop(0.28, shadeColor(skin.color, 16));
-      bodyGrad.addColorStop(0.55, skin.color);
-      bodyGrad.addColorStop(1, shadeColor(skin.color, -38));
-      cCtx.fillStyle = bodyGrad;
-      cCtx.beginPath();
-      cCtx.moveTo(-18.5, -10.5);
-      cCtx.lineTo(12.5, -10.5);
-      cCtx.quadraticCurveTo(20, -9.5, 20.5, 0);
-      cCtx.quadraticCurveTo(20, 9.5, 12.5, 10.5);
-      cCtx.lineTo(-18.5, 10.5);
-      cCtx.closePath();
-      cCtx.fill();
-
-      // Racing Twin Stripes
-      cCtx.fillStyle = skin.stripe;
-      cCtx.fillRect(-18, -2.8, 37.5, 1.9);
-      cCtx.fillRect(-18, 0.9, 37.5, 1.9);
-    }
-
-    // Crisp metallic clearcoat rim highlight
-    cCtx.strokeStyle = 'rgba(255,255,255,0.34)';
-    cCtx.lineWidth = 0.9;
+    cCtx.fillStyle = podGrad;
     cCtx.beginPath();
-    cCtx.moveTo(-18, -10);
-    cCtx.lineTo(12.5, -10);
-    cCtx.quadraticCurveTo(19.5, -9, 20, 0);
-    cCtx.quadraticCurveTo(19.5, 9, 12.5, 10);
-    cCtx.lineTo(-18, 10);
-    cCtx.closePath();
-    cCtx.stroke();
-
-    // Hood Air Vents
-    cCtx.fillStyle = 'rgba(8, 12, 20, 0.58)';
-    roundRect(cCtx, 8.5, -6.8, 4.8, 2.8, 1); cCtx.fill();
-    roundRect(cCtx, 8.5, 4.0, 4.8, 2.8, 1); cCtx.fill();
-
-    // Side Mirrors
-    cCtx.fillStyle = isPoliceUnit ? '#1e293b' : shadeColor(skin.color, -16);
-    roundRect(cCtx, 3.2, -12.6, 3.2, 2.2, 0.8); cCtx.fill();
-    roundRect(cCtx, 3.2, 10.4, 3.2, 2.2, 0.8); cCtx.fill();
-
-    // 7. 2.5D Raised Glasshouse & Roof
-    cCtx.fillStyle = '#060911';
-    roundRect(cCtx, -9.5, -8.2, 19.5, 16.4, 4.5); cCtx.fill();
-
-    cCtx.fillStyle = isPoliceUnit ? '#f8fafc' : shadeColor(skin.color, 14);
-    roundRect(cCtx, -6.5, -6.0, 9.2, 12.0, 2.5); cCtx.fill();
-
-    // Curved Panoramic Windshield Specular Glare
-    cCtx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-    cCtx.beginPath();
-    cCtx.moveTo(4.0, -6.8);
-    cCtx.lineTo(9.2, -5.2);
-    cCtx.lineTo(6.8, 3.6);
-    cCtx.lineTo(2.2, 2.2);
+    cCtx.moveTo(-13.7, -6.4);
+    cCtx.quadraticCurveTo(-4, -9.8, 4.4, -7.6);
+    cCtx.lineTo(7.2, -3.8);
+    cCtx.lineTo(7.2, 3.8);
+    cCtx.lineTo(4.4, 7.6);
+    cCtx.quadraticCurveTo(-4, 9.8, -13.7, 6.4);
     cCtx.closePath();
     cCtx.fill();
 
-    // 8. Roof Trim: Police Flashing Lightbar OR Rally 4-Pod Lightbar
-    if (isPoliceUnit || skin.style === 'police') {
-      const flash = Math.floor(performance.now() / 130) % 2 === 0;
-      cCtx.fillStyle = '#1e293b';
-      cCtx.fillRect(-2.2, -6.6, 4.2, 13.2);
-      cCtx.fillStyle = flash ? '#ef4444' : '#3b82f6';
-      cCtx.fillRect(-1.9, -6.2, 3.6, 6);
-      cCtx.fillStyle = flash ? '#3b82f6' : '#ef4444';
-      cCtx.fillRect(-1.9, 0.2, 3.6, 6);
-    } else if (skin.style === 'rally') {
+    // Sidepod air vents
+    cCtx.fillStyle = 'rgba(7, 10, 18, 0.55)';
+    roundRect(cCtx, -4.5, -7.6, 4.5, 1.8, 0.8); cCtx.fill();
+    roundRect(cCtx, -4.5, 5.8, 4.5, 1.8, 0.8); cCtx.fill();
+
+    // 7. Central Tapered Monocoque & Needle Nose
+    cCtx.fillStyle = '#070a12';
+    cCtx.beginPath();
+    cCtx.moveTo(-15.5, -5.2);
+    cCtx.lineTo(4, -5.4);
+    cCtx.lineTo(21.5, -1.6);
+    cCtx.lineTo(21.5, 1.6);
+    cCtx.lineTo(4, 5.4);
+    cCtx.lineTo(-15.5, 5.2);
+    cCtx.closePath();
+    cCtx.fill();
+
+    cCtx.fillStyle = podGrad;
+    cCtx.beginPath();
+    cCtx.moveTo(-14.8, -4.4);
+    cCtx.lineTo(3.8, -4.6);
+    cCtx.lineTo(20.6, -1.0);
+    cCtx.lineTo(20.6, 1.0);
+    cCtx.lineTo(3.8, 4.6);
+    cCtx.lineTo(-14.8, 4.4);
+    cCtx.closePath();
+    cCtx.fill();
+
+    // Racing Accent Stripe on Nose
+    cCtx.fillStyle = accentCol;
+    cCtx.fillRect(6, -1.0, 13.5, 2.0);
+
+    // Rally 3-Pod Nose Lights (for Rally / Dirt skin)
+    if (skin.style === 'rally') {
       cCtx.fillStyle = '#fef08a';
-      for (const ly of [-4.2, -1.4, 1.4, 4.2]) {
-        cCtx.beginPath(); cCtx.arc(2.5, ly, 1.15, 0, Math.PI * 2); cCtx.fill();
+      for (const ly of [-2.4, 0, 2.4]) {
+        cCtx.beginPath(); cCtx.arc(19.2, ly, 1.0, 0, Math.PI * 2); cCtx.fill();
       }
     }
 
-    // 9. 3D Carbon GT Rear Wing + Endplates
-    cCtx.fillStyle = '#0b0f19';
-    roundRect(cCtx, -20.5, -10.8, 4.2, 21.6, 1.5); cCtx.fill();
-    cCtx.fillStyle = isPoliceUnit ? '#3b82f6' : skin.stripe;
-    cCtx.fillRect(-20.5, -10.8, 4.2, 1.8);
-    cCtx.fillRect(-20.5, 9.0, 4.2, 1.8);
+    // 8. Teardrop Glass Canopy Cockpit
+    cCtx.fillStyle = '#070a12';
+    cCtx.beginPath();
+    cCtx.ellipse(-1.5, 0, 7.6, 4.4, 0, 0, Math.PI * 2);
+    cCtx.fill();
 
-    // 10. Crisp LED Headlights & Taillights
-    cCtx.fillStyle = '#fef9c3';
-    roundRect(cCtx, 17.5, -7.8, 2.5, 4.0, 1); cCtx.fill();
-    roundRect(cCtx, 17.5, 3.8, 2.5, 4.0, 1); cCtx.fill();
+    cCtx.fillStyle = '#334155';
+    cCtx.beginPath();
+    cCtx.ellipse(-1.5, 0, 6.4, 3.4, 0, 0, Math.PI * 2);
+    cCtx.fill();
 
-    cCtx.fillStyle = '#ff1e4d';
-    roundRect(cCtx, -19.2, -8.2, 2.2, 4.4, 0.8); cCtx.fill();
-    roundRect(cCtx, -19.2, 3.8, 2.2, 4.4, 0.8); cCtx.fill();
+    // Specular Glass Glare
+    cCtx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    cCtx.beginPath();
+    cCtx.ellipse(0.5, -1.0, 3.6, 1.3, -0.18, 0, Math.PI * 2);
+    cCtx.fill();
 
     cCtx.restore();
 
