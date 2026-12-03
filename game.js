@@ -1018,19 +1018,25 @@
     }
   }
 
-  // ==================== CRISP, HIGH-CONTRAST 3D CAR RENDERER ====================
+  // ==================== 2.5D PARALLAX-EXTRUDED SUPERCAR RENDERER ====================
   function drawCarSprite(cCtx, x, y, angle, skin, wheelAngle, alpha = 1, label = null, isPoliceUnit = false) {
     cCtx.save();
     cCtx.globalAlpha = alpha;
     cCtx.translate(x, y);
     cCtx.rotate(angle);
-    cCtx.scale(1.12, 1.12); // Crisp, clearly visible scale on mobile & desktop
+    cCtx.scale(1.16, 1.16);
 
-    // 0. Police Siren Asphalt Halo (flashing red & blue for patrol cruisers!)
+    // 1. Soft Ground Contact Shadow
+    cCtx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    cCtx.beginPath();
+    cCtx.ellipse(0, 1.5, 22.5, 13.5, 0, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // 2. Police Siren Asphalt Halo (flashing red & blue for patrol cruisers!)
     if (isPoliceUnit && alpha > 0.7) {
       const flash = Math.floor(performance.now() / 130) % 2 === 0;
       const halo = cCtx.createRadialGradient(0, 0, 6, 0, 0, 44);
-      halo.addColorStop(0, flash ? 'rgba(239, 68, 68, 0.34)' : 'rgba(59, 130, 246, 0.34)');
+      halo.addColorStop(0, flash ? 'rgba(239, 68, 68, 0.36)' : 'rgba(59, 130, 246, 0.36)');
       halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
       cCtx.fillStyle = halo;
       cCtx.beginPath();
@@ -1038,114 +1044,160 @@
       cCtx.fill();
     }
 
-    // 1. Clean Ambient Drop Shadow (sharp separation from road)
-    cCtx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    roundRect(cCtx, -17, -9, 36, 22, 6);
-    cCtx.fill();
+    // 3. 4 Tires with Sidewall Highlight (Front wheels steer!)
+    cCtx.fillStyle = '#070a12';
+    roundRect(cCtx, -15, -13.6, 10, 4.4, 1.4); cCtx.fill();
+    roundRect(cCtx, -15, 9.2, 10, 4.4, 1.4); cCtx.fill();
+    cCtx.fillStyle = 'rgba(255,255,255,0.16)';
+    cCtx.fillRect(-13, -12.6, 6, 1);
+    cCtx.fillRect(-13, 11.6, 6, 1);
 
-    // 2. Crisp 4 Tires (Front tires rotate visibly with steering!)
-    cCtx.fillStyle = '#090d16';
-    cCtx.fillRect(-14.5, -13, 9.5, 4.2);
-    cCtx.fillRect(-14.5, 8.8, 9.5, 4.2);
-
-    for (const wy of [-10.8, 10.8]) {
+    for (const wy of [-11.4, 11.4]) {
       cCtx.save();
-      cCtx.translate(10, wy);
+      cCtx.translate(10.5, wy);
       cCtx.rotate(wheelAngle);
-      cCtx.fillStyle = '#090d16';
-      cCtx.fillRect(-4.6, -2.1, 9.2, 4.2);
+      cCtx.fillStyle = '#070a12';
+      roundRect(cCtx, -5, -2.2, 10, 4.4, 1.4); cCtx.fill();
+      cCtx.fillStyle = 'rgba(255,255,255,0.18)';
+      cCtx.fillRect(-3, -1.2, 6, 1);
       cCtx.restore();
     }
 
-    // 3. Sculpted 3D Chassis
-    if (isPoliceUnit || skin.style === 'police') {
-      // Classic High-Contrast Police Interceptor (Dark Navy + White Doors/Hood)
-      cCtx.fillStyle = '#0f172a';
-      roundRect(cCtx, -18, -10, 36, 20, 6);
-      cCtx.fill();
+    // 4. Front Carbon Splitter & Rear Diffuser + Twin Exhausts
+    cCtx.fillStyle = '#0f172a';
+    roundRect(cCtx, 14, -10.2, 7.5, 20.4, 3); cCtx.fill();
+    roundRect(cCtx, -21, -9.8, 5, 19.6, 2); cCtx.fill();
 
-      cCtx.fillStyle = '#f8fafc';
-      roundRect(cCtx, -5, -9.8, 13, 19.6, 2);
-      cCtx.fill();
+    cCtx.fillStyle = '#94a3b8';
+    cCtx.fillRect(-22.2, -6.4, 2.8, 2.4);
+    cCtx.fillRect(-22.2, 4.0, 2.8, 2.4);
 
-      cCtx.strokeStyle = 'rgba(255,255,255,0.4)';
-      cCtx.lineWidth = 0.8;
-      roundRect(cCtx, -18, -10, 36, 20, 6);
-      cCtx.stroke();
-    } else {
-      const bodyGrad = cCtx.createLinearGradient(0, -10, 0, 10);
-      bodyGrad.addColorStop(0, shadeColor(skin.color, 34));
-      bodyGrad.addColorStop(0.5, skin.color);
-      bodyGrad.addColorStop(1, shadeColor(skin.color, -32));
-      cCtx.fillStyle = bodyGrad;
-      roundRect(cCtx, -18, -10, 36, 20, 6);
-      cCtx.fill();
-
-      // Clean bright edge bevel for crisp silhouette contrast
-      cCtx.strokeStyle = 'rgba(255,255,255,0.32)';
-      cCtx.lineWidth = 0.9;
-      roundRect(cCtx, -17.6, -9.6, 35.2, 19.2, 5.8);
-      cCtx.stroke();
-
-      // Racing Stripes
-      cCtx.fillStyle = skin.stripe;
-      cCtx.fillRect(-16, -2.7, 32, 1.9);
-      cCtx.fillRect(-16, 0.8, 32, 1.9);
-    }
-
-    // 4. Glossy Cockpit & Windshield Glare
-    cCtx.fillStyle = '#070b14';
-    roundRect(cCtx, -6.5, -7.2, 16, 14.4, 3.6);
-    cCtx.fill();
-
-    cCtx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+    // 5. Lower 3D Chassis Depth Layer
+    cCtx.fillStyle = isPoliceUnit ? '#020617' : shadeColor(skin.color, -55);
     cCtx.beginPath();
-    cCtx.moveTo(2.2, -6);
-    cCtx.lineTo(8.0, -5);
-    cCtx.lineTo(5.2, 3);
-    cCtx.lineTo(-0.8, 2);
+    cCtx.moveTo(-19, -11.4);
+    cCtx.lineTo(13, -11.4);
+    cCtx.quadraticCurveTo(21, -10.5, 21.5, 0);
+    cCtx.quadraticCurveTo(21, 10.5, 13, 11.4);
+    cCtx.lineTo(-19, 11.4);
     cCtx.closePath();
     cCtx.fill();
 
-    // 5. Roof Trim: Police Flashing Lightbar OR Rally Lightbar OR Spoiler
+    // 6. Sculpted Aerodynamic Upper Body (tapered supercar silhouette + metallic clearcoat)
+    if (isPoliceUnit || skin.style === 'police') {
+      cCtx.fillStyle = '#0f172a';
+      cCtx.beginPath();
+      cCtx.moveTo(-18.5, -10.5);
+      cCtx.lineTo(12.5, -10.5);
+      cCtx.quadraticCurveTo(20, -9.5, 20.5, 0);
+      cCtx.quadraticCurveTo(20, 9.5, 12.5, 10.5);
+      cCtx.lineTo(-18.5, 10.5);
+      cCtx.closePath();
+      cCtx.fill();
+
+      cCtx.fillStyle = '#f8fafc';
+      roundRect(cCtx, -5.5, -10.2, 13.5, 20.4, 2); cCtx.fill();
+    } else {
+      const bodyGrad = cCtx.createLinearGradient(0, -11, 0, 11);
+      bodyGrad.addColorStop(0, shadeColor(skin.color, 42));
+      bodyGrad.addColorStop(0.28, shadeColor(skin.color, 16));
+      bodyGrad.addColorStop(0.55, skin.color);
+      bodyGrad.addColorStop(1, shadeColor(skin.color, -38));
+      cCtx.fillStyle = bodyGrad;
+      cCtx.beginPath();
+      cCtx.moveTo(-18.5, -10.5);
+      cCtx.lineTo(12.5, -10.5);
+      cCtx.quadraticCurveTo(20, -9.5, 20.5, 0);
+      cCtx.quadraticCurveTo(20, 9.5, 12.5, 10.5);
+      cCtx.lineTo(-18.5, 10.5);
+      cCtx.closePath();
+      cCtx.fill();
+
+      // Racing Twin Stripes
+      cCtx.fillStyle = skin.stripe;
+      cCtx.fillRect(-18, -2.8, 37.5, 1.9);
+      cCtx.fillRect(-18, 0.9, 37.5, 1.9);
+    }
+
+    // Crisp metallic clearcoat rim highlight
+    cCtx.strokeStyle = 'rgba(255,255,255,0.34)';
+    cCtx.lineWidth = 0.9;
+    cCtx.beginPath();
+    cCtx.moveTo(-18, -10);
+    cCtx.lineTo(12.5, -10);
+    cCtx.quadraticCurveTo(19.5, -9, 20, 0);
+    cCtx.quadraticCurveTo(19.5, 9, 12.5, 10);
+    cCtx.lineTo(-18, 10);
+    cCtx.closePath();
+    cCtx.stroke();
+
+    // Hood Air Vents
+    cCtx.fillStyle = 'rgba(8, 12, 20, 0.58)';
+    roundRect(cCtx, 8.5, -6.8, 4.8, 2.8, 1); cCtx.fill();
+    roundRect(cCtx, 8.5, 4.0, 4.8, 2.8, 1); cCtx.fill();
+
+    // Side Mirrors
+    cCtx.fillStyle = isPoliceUnit ? '#1e293b' : shadeColor(skin.color, -16);
+    roundRect(cCtx, 3.2, -12.6, 3.2, 2.2, 0.8); cCtx.fill();
+    roundRect(cCtx, 3.2, 10.4, 3.2, 2.2, 0.8); cCtx.fill();
+
+    // 7. 2.5D Raised Glasshouse & Roof
+    cCtx.fillStyle = '#060911';
+    roundRect(cCtx, -9.5, -8.2, 19.5, 16.4, 4.5); cCtx.fill();
+
+    cCtx.fillStyle = isPoliceUnit ? '#f8fafc' : shadeColor(skin.color, 14);
+    roundRect(cCtx, -6.5, -6.0, 9.2, 12.0, 2.5); cCtx.fill();
+
+    // Curved Panoramic Windshield Specular Glare
+    cCtx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    cCtx.beginPath();
+    cCtx.moveTo(4.0, -6.8);
+    cCtx.lineTo(9.2, -5.2);
+    cCtx.lineTo(6.8, 3.6);
+    cCtx.lineTo(2.2, 2.2);
+    cCtx.closePath();
+    cCtx.fill();
+
+    // 8. Roof Trim: Police Flashing Lightbar OR Rally 4-Pod Lightbar
     if (isPoliceUnit || skin.style === 'police') {
       const flash = Math.floor(performance.now() / 130) % 2 === 0;
       cCtx.fillStyle = '#1e293b';
-      cCtx.fillRect(-2, -6.5, 4, 13);
-      // Red + Blue alternating flash
+      cCtx.fillRect(-2.2, -6.6, 4.2, 13.2);
       cCtx.fillStyle = flash ? '#ef4444' : '#3b82f6';
-      cCtx.fillRect(-1.8, -6.2, 3.6, 6);
+      cCtx.fillRect(-1.9, -6.2, 3.6, 6);
       cCtx.fillStyle = flash ? '#3b82f6' : '#ef4444';
-      cCtx.fillRect(-1.8, 0.2, 3.6, 6);
+      cCtx.fillRect(-1.9, 0.2, 3.6, 6);
     } else if (skin.style === 'rally') {
       cCtx.fillStyle = '#fef08a';
       for (const ly of [-4.2, -1.4, 1.4, 4.2]) {
-        cCtx.beginPath(); cCtx.arc(2.5, ly, 1.1, 0, Math.PI * 2); cCtx.fill();
+        cCtx.beginPath(); cCtx.arc(2.5, ly, 1.15, 0, Math.PI * 2); cCtx.fill();
       }
     }
 
-    // Rear Spoiler Wing
-    cCtx.fillStyle = isPoliceUnit ? '#020617' : shadeColor(skin.color, -44);
-    roundRect(cCtx, -19.2, -9.5, 4, 19, 1.5);
-    cCtx.fill();
+    // 9. 3D Carbon GT Rear Wing + Endplates
+    cCtx.fillStyle = '#0b0f19';
+    roundRect(cCtx, -20.5, -10.8, 4.2, 21.6, 1.5); cCtx.fill();
+    cCtx.fillStyle = isPoliceUnit ? '#3b82f6' : skin.stripe;
+    cCtx.fillRect(-20.5, -10.8, 4.2, 1.8);
+    cCtx.fillRect(-20.5, 9.0, 4.2, 1.8);
 
-    // 6. Crisp Headlights & Taillights
-    cCtx.fillStyle = '#fef08a';
-    cCtx.fillRect(16, -8, 2.5, 4);
-    cCtx.fillRect(16, 4, 2.5, 4);
+    // 10. Crisp LED Headlights & Taillights
+    cCtx.fillStyle = '#fef9c3';
+    roundRect(cCtx, 17.5, -7.8, 2.5, 4.0, 1); cCtx.fill();
+    roundRect(cCtx, 17.5, 3.8, 2.5, 4.0, 1); cCtx.fill();
 
-    cCtx.fillStyle = '#ff2a55';
-    cCtx.fillRect(-18.5, -7.5, 2.2, 4);
-    cCtx.fillRect(-18.5, 3.5, 2.2, 4);
+    cCtx.fillStyle = '#ff1e4d';
+    roundRect(cCtx, -19.2, -8.2, 2.2, 4.4, 0.8); cCtx.fill();
+    roundRect(cCtx, -19.2, 3.8, 2.2, 4.4, 0.8); cCtx.fill();
 
     cCtx.restore();
 
     if (label) {
       cCtx.save();
       cCtx.font = '700 11px Peyda, sans-serif';
-      cCtx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+      cCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
       cCtx.textAlign = 'center';
-      cCtx.fillText(label, x, y - 24);
+      cCtx.fillText(label, x, y - 26);
       cCtx.restore();
     }
   }
@@ -1819,10 +1871,15 @@
       const div = document.createElement('div');
       div.className = `skin-card ${saveState.car === sk.id ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
       div.innerHTML = `
-        <div class="skin-swatch" style="background:linear-gradient(135deg, ${sk.color}, ${sk.stripe});"></div>
+        <canvas class="mini-car-preview" width="76" height="40"></canvas>
         <div class="skin-name">${sk.name}</div>
         <div class="skin-req">${unlocked ? (saveState.car === sk.id ? 'انتخاب‌شده' : 'باز') : `نیاز: ${sk.reqMedals} مدال`}</div>
       `;
+      const mc = div.querySelector('canvas');
+      if (mc) {
+        const mCtx = mc.getContext('2d');
+        drawCarSprite(mCtx, 38, 20, 0, sk, 0.12, 1, null, sk.style === 'police');
+      }
       if (unlocked) {
         div.onclick = () => {
           saveState.car = sk.id;
