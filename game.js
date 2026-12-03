@@ -79,6 +79,13 @@
     { id: 'stage_9', title: 'فینال قهرمانان',  env: 'track',  seed: 9677, complexity: 0.47, roadWidth: 138, targetLaps: 1 },
   ];
 
+  const POLICE_STAGES = [
+    { id: 'police_1', title: 'تعقیب بزرگراه شبانه', env: 'street', seed: 3301, complexity: 0.27, roadWidth: 158, policeMode: true, copCount: 2, targetLaps: 2, desc: '۲ واحد پلیس • ۲ دور فرار' },
+    { id: 'police_2', title: 'گریز در دره خاکی',    env: 'dirt',   seed: 5502, complexity: 0.33, roadWidth: 156, policeMode: true, copCount: 2, targetLaps: 2, desc: '۲ رنجر خاکی • ۲ دور فرار' },
+    { id: 'police_3', title: 'محاصره گرندپری',      env: 'track',  seed: 8803, complexity: 0.38, roadWidth: 150, policeMode: true, copCount: 3, targetLaps: 2, desc: '۳ واحد رهگیر • سطح بالا' },
+    { id: 'police_4', title: 'عملیات هشدار قرمز',   env: 'street', seed: 9904, complexity: 0.42, roadWidth: 150, policeMode: true, copCount: 4, targetLaps: 2, desc: '۴ واحد پلیس • اوج هیجان' },
+  ];
+
   // ==================== PERSISTENT SAVE STATE ====================
   const SAVE_KEY = 'mini_racer_save_v1';
   let saveState = loadSave();
@@ -95,7 +102,6 @@
       bestTimes: {},
       medals: {},
       ghosts: {},
-      settings: { sound: true, ghost: true, hideHud: false, autoRestart: false },
     };
   }
 
@@ -443,6 +449,8 @@
     prevRearL: null, prevRearR: null,
   };
 
+  let policeCars = []; // { x, y, vx, vy, angle, speed, wheelAngle, nearestIdx, laneOffset, baseSpeed }
+  let bustMeter = 0; // 0 to 100
   let currentLap = 1;
   let wallHitCooldown = 0;
   let wasTouchingWall = false;
@@ -460,6 +468,33 @@
   let camera = { x: 0, y: 0, shake: 0 };
 
   const inputState = { left: false, right: false };
+
+  function spawnPoliceUnits() {
+    policeCars = [];
+    if (!track || !track.policeMode) return;
+    const n = track.pts.length;
+    const count = track.copCount || 2;
+    // Unit 0: Chasing right behind the start line
+    // Unit 1+: Cruising ahead on the circuit to intercept and block!
+    const offsets = [-12, Math.floor(n * 0.22), Math.floor(n * 0.50), Math.floor(n * 0.78)];
+    for (let i = 0; i < count; i++) {
+      const idx = ((offsets[i % offsets.length] % n) + n) % n;
+      const pt = track.pts[idx];
+      const laneOffset = i === 0 ? -24 : (i === 1 ? 26 : -20);
+      policeCars.push({
+        x: pt.x + pt.nx * laneOffset,
+        y: pt.y + pt.ny * laneOffset,
+        vx: 0,
+        vy: 0,
+        angle: Math.atan2(pt.ty, pt.tx),
+        speed: i === 0 ? 480 : 410,
+        wheelAngle: 0,
+        nearestIdx: idx,
+        laneOffset,
+        baseSpeed: i === 0 ? 545 : (470 + i * 22),
+      });
+    }
+  }
 
   function resetRaceState() {
     const startPt = track.pts[0];
@@ -495,11 +530,19 @@
     countdownTimer = 2.4;
     lastBeepSec = 4;
 
+    spawnPoliceUnits();
+
+    const policeBar = document.getElementById('policeHudBar');
+    if (policeBar) policeBar.classList.toggle('visible', !!track.policeMode);
+    document.getElementById('policeLapBadge').textContent = `دور ۱/${track.targetLaps || 1}`;
+    document.getElementById('bustMeterFill').style.width = '0%';
+    document.getElementById('sirenVignette').classList.remove('active');
+
     document.getElementById('finishModal').classList.add('hidden');
     document.getElementById('hudTimer').textContent = '00:00.00';
-    document.getElementById('hudDelta').textContent = (activeGhost && activeGhost.time_ms)
-      ? `بهترین رکورد: ${formatTime(activeGhost.time_ms)}`
-      : 'بهترین رکورد: ثبت نشده';
+    document.getElementById('hudDelta').textContent = track.policeMode
+      ? 'فرار از دستگیری!'
+      : (activeGhost && activeGhost.time_ms ? `بهترین رکورد: ${formatTime(activeGhost.time_ms)}` : 'بهترین رکورد: ثبت نشده');
     document.getElementById('hudDelta').className = 'timer-delta';
     document.getElementById('hudDriftBadge').classList.remove('active');
 
@@ -602,15 +645,11 @@
       }
       car.speed = Math.max(190, car.speed * 0.92);
 
-      // Trigger quiet bump sound ONCE on initial impact (or auto-restart if enabled)
+      // Trigger quiet bump sound ONCE on initial impact (never spams!)
       if (!isAttract && !wasTouchingWall && wallHitCooldown <= 0) {
         wallHitCooldown = 0.55;
         camera.shake = Math.min(6, camera.shake + 3.5);
         softBumpSound();
-        if (saveState.settings && saveState.settings.autoRestart) {
-          restartRace();
-          return { prevIdx, near };
-        }
         for (let i = 0; i < 4; i++) {
           particles.push({
             x: car.x, y: car.y,
@@ -1348,7 +1387,7 @@
     }
 
     // 8. Ghost Car
-    if (activeGhost && (!saveState.settings || saveState.settings.ghost !== false) && racePhase === 'racing') {
+    if (activeGhost && !track.policeMode && racePhase === 'racing') {
       const gPos = sampleGhostAt(activeGhost, raceElapsedMs / 1000);
       if (gPos) {
         const gSkin = CAR_SKINS.find(s => s.id === activeGhost.car) || CAR_SKINS[1];
@@ -1356,7 +1395,14 @@
       }
     }
 
-    // 9. Player Car
+    // 9. Police Patrol Cruisers
+    if (track.policeMode) {
+      for (const cop of policeCars) {
+        drawCarSprite(ctx, cop.x, cop.y, cop.angle, CAR_SKINS[5], cop.wheelAngle, 1, null, true);
+      }
+    }
+
+    // 10. Player Car
     const mySkin = CAR_SKINS.find(s => s.id === saveState.car) || CAR_SKINS[0];
     drawCarSprite(ctx, car.x, car.y, car.angle, mySkin, car.wheelAngle, 1, null, false);
 
@@ -1390,12 +1436,22 @@
     miniCtx.lineWidth = 4;
     miniCtx.stroke();
 
-    if (activeGhost && (!saveState.settings || saveState.settings.ghost !== false) && racePhase === 'racing') {
+    if (activeGhost && !track.policeMode && racePhase === 'racing') {
       const gp = sampleGhostAt(activeGhost, raceElapsedMs / 1000);
       if (gp) {
         miniCtx.fillStyle = '#38bdf8';
         miniCtx.beginPath();
         miniCtx.arc(gp.x * scale + ox, gp.y * scale + oy, 3, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+    }
+
+    if (track.policeMode) {
+      const flash = Math.floor(performance.now() / 160) % 2 === 0;
+      miniCtx.fillStyle = flash ? '#ef4444' : '#3b82f6';
+      for (const cop of policeCars) {
+        miniCtx.beginPath();
+        miniCtx.arc(cop.x * scale + ox, cop.y * scale + oy, 3.4, 0, Math.PI * 2);
         miniCtx.fill();
       }
     }
@@ -1419,7 +1475,7 @@
   function renderGarageShowcase(dt) {
     const scCanvas = document.getElementById('garageShowcaseCanvas');
     if (!scCanvas || document.getElementById('menuModal').classList.contains('hidden')) return;
-    if (document.getElementById('viewGarage').style.display === 'none') return;
+    if (document.getElementById('tabGarage').style.display === 'none') return;
 
     const sCtx = scCanvas.getContext('2d');
     const w = scCanvas.width;
@@ -1585,169 +1641,14 @@
     if (idx >= 0 && idx < CAMPAIGN_STAGES.length - 1) {
       document.getElementById('finishModal').classList.add('hidden');
       selectAndStartTrack(CAMPAIGN_STAGES[idx + 1]);
+      return;
+    }
+    const pIdx = POLICE_STAGES.findIndex(s => s.id === currentTrackId);
+    if (pIdx >= 0 && pIdx < POLICE_STAGES.length - 1) {
+      document.getElementById('finishModal').classList.add('hidden');
+      selectAndStartTrack(POLICE_STAGES[pIdx + 1]);
     }
   };
-
-  // ==================== REDDIT MINI RACER CAROUSEL & VIEWS ====================
-  let playMode = 'daily'; // 'daily' | 'campaign'
-  let carouselIdx = 0;
-
-  function getCarouselConfig() {
-    if (playMode === 'daily') return getDailyConfig(carouselIdx);
-    return CAMPAIGN_STAGES[carouselIdx] || CAMPAIGN_STAGES[0];
-  }
-
-  function drawHeroTrackPreview(cfg) {
-    const c = document.getElementById('heroTrackCanvas');
-    if (!c) return;
-    const pCtx = c.getContext('2d');
-    const tmp = buildTrack(cfg);
-    const w = c.width, h = c.height, pad = 26;
-    pCtx.clearRect(0, 0, w, h);
-
-    const b = tmp.bounds;
-    const scale = Math.min((w - pad * 2) / ((b.maxX - b.minX) || 1), (h - pad * 2) / ((b.maxY - b.minY) || 1));
-    const ox = (w - (b.maxX - b.minX) * scale) / 2 - b.minX * scale;
-    const oy = (h - (b.maxY - b.minY) * scale) / 2 - b.minY * scale;
-
-    pCtx.lineCap = 'round';
-    pCtx.lineJoin = 'round';
-    pCtx.beginPath();
-    tmp.pts.forEach((p, i) => {
-      const mx = p.x * scale + ox;
-      const my = p.y * scale + oy;
-      if (i === 0) pCtx.moveTo(mx, my);
-      else pCtx.lineTo(mx, my);
-    });
-    pCtx.closePath();
-
-    // Outer crisp white border (like Reddit Mini Racer!)
-    pCtx.strokeStyle = '#ffffff';
-    pCtx.lineWidth = 22;
-    pCtx.stroke();
-
-    // Inner slate asphalt road
-    pCtx.strokeStyle = '#475569';
-    pCtx.lineWidth = 16;
-    pCtx.stroke();
-
-    // Subtle centerline
-    pCtx.strokeStyle = 'rgba(255,255,255,0.22)';
-    pCtx.lineWidth = 1.5;
-    pCtx.setLineDash([6, 6]);
-    pCtx.stroke();
-    pCtx.setLineDash([]);
-
-    // Checkered Start Line & Tiny Car Icon
-    const sp = tmp.pts[0];
-    const sx = sp.x * scale + ox;
-    const sy = sp.y * scale + oy;
-    pCtx.save();
-    pCtx.translate(sx, sy);
-    pCtx.rotate(Math.atan2(sp.ty, sp.tx));
-    pCtx.fillStyle = '#ffffff';
-    pCtx.fillRect(-3, -8, 6, 16);
-    pCtx.fillStyle = '#0f172a';
-    pCtx.fillRect(-3, -8, 3, 4);
-    pCtx.fillRect(0, -4, 3, 4);
-    pCtx.fillRect(-3, 0, 3, 4);
-    pCtx.fillRect(0, 4, 3, 4);
-    pCtx.fillStyle = '#f0544f';
-    pCtx.fillRect(-6, -3.5, 9, 7);
-    pCtx.restore();
-  }
-
-  function renderCarousel() {
-    const cfg = getCarouselConfig();
-    const envNames = { street: 'خیابانی', dirt: 'رالی خاکی', track: 'پیست' };
-    document.getElementById('carouselStageTitle').textContent = cfg.title;
-    document.getElementById('carouselStageSub').textContent = `${envNames[cfg.env]} • ۱ دور`;
-
-    drawHeroTrackPreview(cfg);
-
-    const best = saveState.bestTimes[cfg.id];
-    document.getElementById('heroBestTime').textContent = best ? formatTime(best) : '--:--.--';
-    document.getElementById('heroBestPlayer').textContent = '';
-
-    const mCount = saveState.medals[cfg.id] || 0;
-    const hexes = document.querySelectorAll('#heroHexMedals .hex-badge');
-    hexes.forEach((el, idx) => el.classList.toggle('earned', idx < mCount));
-
-    fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(cfg.id)}&_=${Date.now()}`, { cache: 'no-store' })
-      .then(r => r.json())
-      .then(j => {
-        if (getCarouselConfig().id !== cfg.id) return;
-        if (j.ok && j.entries && j.entries.length > 0) {
-          document.getElementById('heroBestTime').textContent = formatTime(j.entries[0].time_ms);
-          document.getElementById('heroBestPlayer').textContent = `(${j.entries[0].player})`;
-        }
-      })
-      .catch(() => {});
-  }
-
-  window.switchView = function (view) {
-    document.getElementById('viewPlay').style.display = view === 'play' ? 'flex' : 'none';
-    document.getElementById('viewGarage').style.display = view === 'garage' ? 'block' : 'none';
-    document.getElementById('viewLeaderboard').style.display = view === 'leaderboard' ? 'block' : 'none';
-    document.getElementById('viewSettings').style.display = view === 'settings' ? 'block' : 'none';
-    document.getElementById('modeBar').style.display = view === 'play' ? 'flex' : 'none';
-
-    document.getElementById('navBtnLeaderboard').classList.toggle('active', view === 'leaderboard');
-    document.getElementById('navBtnGarage').classList.toggle('active', view === 'garage');
-    document.getElementById('navBtnSettings').classList.toggle('active', view === 'settings');
-
-    if (view === 'leaderboard') {
-      const sel = document.getElementById('lbTrackSelect');
-      if (sel && currentTrackId) sel.value = currentTrackId;
-      loadLeaderboard(sel ? sel.value : (currentTrackId || `daily_${dateStrOffset(0)}`));
-    }
-    if (view === 'play') renderCarousel();
-  };
-
-  window.setPlayMode = function (mode) {
-    playMode = mode;
-    carouselIdx = 0;
-    document.getElementById('modeDailyBtn').classList.toggle('active', mode === 'daily');
-    document.getElementById('modeCampaignBtn').classList.toggle('active', mode === 'campaign');
-    renderCarousel();
-  };
-
-  window.stepCarousel = function (dir) {
-    const max = playMode === 'daily' ? 7 : CAMPAIGN_STAGES.length;
-    carouselIdx = (carouselIdx + dir + max) % max;
-    renderCarousel();
-  };
-
-  window.startCarouselTrack = function () {
-    selectAndStartTrack(getCarouselConfig());
-  };
-
-  window.setSetting = function (key, val) {
-    if (!saveState.settings) saveState.settings = { sound: true, ghost: true, hideHud: false, autoRestart: false };
-    saveState.settings[key] = val;
-    persistSave();
-    applySettingsUI();
-  };
-
-  function applySettingsUI() {
-    const s = saveState.settings || { sound: true, ghost: true, hideHud: false, autoRestart: false };
-    soundEnabled = s.sound !== false;
-    document.body.classList.toggle('hud-hidden', !!s.hideHud);
-
-    document.getElementById('setSoundOn').classList.toggle('active', soundEnabled);
-    document.getElementById('setSoundOff').classList.toggle('active', !soundEnabled);
-    document.getElementById('setGhostOn').classList.toggle('active', s.ghost !== false);
-    document.getElementById('setGhostOff').classList.toggle('active', s.ghost === false);
-    document.getElementById('setHudOn').classList.toggle('active', !!s.hideHud);
-    document.getElementById('setHudOff').classList.toggle('active', !s.hideHud);
-    document.getElementById('setCrashOn').classList.toggle('active', !!s.autoRestart);
-    document.getElementById('setCrashOff').classList.toggle('active', !s.autoRestart);
-
-    const lbl = document.getElementById('soundLabel');
-    if (lbl) lbl.textContent = soundEnabled ? 'صدا' : 'بی‌صدا';
-    const btn = document.getElementById('btnSound');
-    if (btn) btn.style.opacity = soundEnabled ? '1' : '0.55';
-  }
 
   window.openMainMenu = function () {
     racePhase = 'menu';
@@ -1755,9 +1656,11 @@
       if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
       if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
     }
+    document.getElementById('sirenVignette').classList.remove('active');
+    const policeBar = document.getElementById('policeHudBar');
+    if (policeBar) policeBar.classList.remove('visible');
     document.getElementById('countdownOverlay').style.display = 'none';
     renderMenus();
-    switchView('play');
     document.getElementById('menuModal').classList.remove('hidden');
   };
 
@@ -1849,13 +1752,116 @@
 
   function renderMenus() {
     const meds = totalMedals();
-    applySettingsUI();
-    renderCarousel();
+    const headerChip = document.getElementById('headerMedalCount');
+    if (headerChip) headerChip.querySelector('span').textContent = String(meds);
+
+    // Today's Daily Hero
+    const todayCfg = getDailyConfig(0);
+    const todayTrack = buildTrack(todayCfg);
+    const envNames = { street: 'خیابانی شبانه', dirt: 'رالی خاکی', track: 'پیست گرندپری' };
+    document.getElementById('dailyEnvTag').textContent = `چالش روزانه • ${envNames[todayCfg.env]}`;
+    document.getElementById('dailyTrackTitle').textContent = `مسابقه امروز (${dateStrOffset(0)})`;
+    document.getElementById('dailyTargetsRow').innerHTML = `
+      <span class="target-chip" id="dailyTopRecordChip" style="color:#34d399;border-color:rgba(52,211,153,0.35);">بهترین رکورد: در حال بررسی...</span>
+    `;
+    drawDailyHeroPreview(todayCfg);
+    fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(todayCfg.id)}&_=${Date.now()}`, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(j => {
+        const chip = document.getElementById('dailyTopRecordChip');
+        if (!chip) return;
+        if (j.ok && j.entries && j.entries.length > 0) {
+          chip.textContent = `بهترین رکورد: ${j.entries[0].player} (${formatTime(j.entries[0].time_ms)})`;
+        } else {
+          chip.textContent = 'بهترین رکورد: هنوز ثبت نشده';
+        }
+      })
+      .catch(() => {});
+
+    // Last 6 days daily history
+    const dailyGrid = document.getElementById('dailyHistoryGrid');
+    dailyGrid.innerHTML = '';
+    for (let d = 1; d <= 6; d++) {
+      const dCfg = getDailyConfig(d);
+      const best = saveState.bestTimes[dCfg.id];
+      const strokeCol = dCfg.env === 'dirt' ? '#fbbf24' : (dCfg.env === 'track' ? '#fb7185' : '#38bdf8');
+      const card = document.createElement('div');
+      card.className = 'stage-card';
+      card.innerHTML = `
+        <div class="stage-top">
+          <span class="stage-env env-${dCfg.env}">${envNames[dCfg.env]}</span>
+          ${trackMiniSvg(dCfg, strokeCol)}
+        </div>
+        <div class="stage-title">${dateStrOffset(d)}</div>
+        <div class="stage-meta">
+          <span>${d} روز پیش</span>
+          <span style="direction:ltr;color:#34d399;font-weight:700;">${best ? formatTime(best) : '--:--.--'}</span>
+        </div>
+      `;
+      card.onclick = () => startSelectedDaily(d);
+      dailyGrid.appendChild(card);
+    }
+
+    // Campaign 9 stages
+    document.getElementById('medalCounterPill').textContent = `${meds} / 27 مدال`;
+    const prog = document.getElementById('campaignProgressFill');
+    if (prog) prog.style.width = `${Math.min(100, (meds / 27) * 100)}%`;
+
+    const cGrid = document.getElementById('campaignGrid');
+    cGrid.innerHTML = '';
+    CAMPAIGN_STAGES.forEach((st, idx) => {
+      const prevUnlocked = idx === 0 || (saveState.medals[CAMPAIGN_STAGES[idx - 1].id] || 0) >= 1;
+      const earned = saveState.medals[st.id] || 0;
+      const best = saveState.bestTimes[st.id];
+      const strokeCol = st.env === 'dirt' ? '#fbbf24' : (st.env === 'track' ? '#fb7185' : '#38bdf8');
+      const medalLabel = earned === 3 ? 'طلا' : (earned === 2 ? 'نقره' : (earned === 1 ? 'برنز' : (prevUnlocked ? 'آماده' : 'قفل')));
+      const medalColor = earned === 3 ? '#fbbf24' : (earned === 2 ? '#cbd5e1' : (earned === 1 ? '#d97706' : '#94a3b8'));
+      const card = document.createElement('div');
+      card.className = `stage-card ${prevUnlocked ? '' : 'locked'}`;
+      card.innerHTML = `
+        <div class="stage-top">
+          <span class="stage-env env-${st.env}">${envNames[st.env]}</span>
+          ${trackMiniSvg(st, strokeCol)}
+        </div>
+        <div class="stage-title">${idx + 1}. ${st.title}</div>
+        <div class="stage-meta">
+          <span style="color:${medalColor};font-weight:800;">${medalLabel}</span>
+          <span style="direction:ltr;">${best ? formatTime(best) : '--:--.--'}</span>
+        </div>
+      `;
+      if (prevUnlocked) card.onclick = () => selectAndStartTrack(st);
+      cGrid.appendChild(card);
+    });
+
+    // Police Chase Stages
+    const pGrid = document.getElementById('policeGrid');
+    if (pGrid) {
+      pGrid.innerHTML = '';
+      POLICE_STAGES.forEach((st, idx) => {
+        const best = saveState.bestTimes[st.id];
+        const card = document.createElement('div');
+        card.className = 'stage-card police-card';
+        card.innerHTML = `
+          <div class="stage-top">
+            <span class="stage-env env-police">${st.copCount} واحد پلیس</span>
+            ${trackMiniSvg(st, '#60a5fa')}
+          </div>
+          <div class="stage-title">${st.title}</div>
+          <div class="stage-meta">
+            <span>${st.desc}</span>
+            <span style="direction:ltr;color:#60a5fa;font-weight:700;">${best ? formatTime(best) : '--:--.--'}</span>
+          </div>
+        `;
+        card.onclick = () => startPoliceStage(idx);
+        pGrid.appendChild(card);
+      });
+    }
 
     // Garage Showcase Info
     const curCar = CAR_SKINS.find(c => c.id === saveState.car) || CAR_SKINS[0];
     document.getElementById('showcaseCarName').textContent = curCar.name;
     document.getElementById('showcaseCarDesc').textContent = curCar.desc;
+    document.getElementById('showcaseCarTags').innerHTML = curCar.tags.map(t => `<span class="spec-tag">${t}</span>`).join('');
 
     // Garage Cars & Trails
     const carsGrid = document.getElementById('carsGarageGrid');
@@ -1910,6 +1916,7 @@
     if (sel && sel.options.length === 0) {
       const opts = [
         { id: `daily_${dateStrOffset(0)}`, label: `مسابقه امروز (${dateStrOffset(0)})` },
+        ...POLICE_STAGES.map(p => ({ id: p.id, label: `تعقیب پلیسی: ${p.title}` })),
         ...CAMPAIGN_STAGES.map((s, i) => ({ id: s.id, label: `مرحله ${i + 1}: ${s.title}` })),
       ];
       opts.forEach(o => {
