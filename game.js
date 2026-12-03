@@ -201,16 +201,14 @@
     const buf = ctx.createBuffer(1, len, sr);
     const data = buf.getChannelData(0);
 
-    // Modulated rubber-on-asphalt stick-slip resonance
-    let b0 = 0, b1 = 0;
+    // Pure pink-ish asphalt friction (no artificial sine whistle)
+    let b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < len; i++) {
-      const t = i / sr;
-      const mod = 0.7 + 0.3 * Math.sin(t * 28.0);
-      const n = (Math.random() * 2 - 1) * mod;
-      const squeal = Math.sin(t * Math.PI * 2 * (1120 + 65 * Math.sin(t * 17))) * 0.28;
-      b0 += (n - b0) * 0.22;
-      b1 += (b0 - b1) * 0.35;
-      data[i] = Math.tanh((b1 * 0.9 + squeal * 0.55) * 1.2) * 0.5;
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = Math.tanh((b0 + b1 + b2) * 1.1) * 0.35;
     }
     return buf;
   }
@@ -896,7 +894,7 @@
       engineGain.gain.setTargetAtTime(0.035 + ratio * 0.09, audioCtx.currentTime, 0.07);
 
       if (driftGain) {
-        const wantDrift = (car.drifting && car.speed > 210) ? 0.085 : 0;
+        const wantDrift = (car.drifting && car.speed > 210) ? 0.038 : 0;
         driftGain.gain.setTargetAtTime(wantDrift, audioCtx.currentTime, 0.06);
       }
     }
