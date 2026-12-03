@@ -941,6 +941,7 @@
       const json = await res.json();
       if (json.ok) {
         document.getElementById('finishRankText').textContent = `رتبه شما در جدول آنلاین: #${json.rank} از ${json.total} راننده`;
+        loadLeaderboard(track.id);
       } else {
         document.getElementById('finishRankText').textContent = 'رکورد به‌صورت محلی ذخیره شد';
       }
@@ -1592,7 +1593,7 @@
   window.loadLeaderboard = async function (trackId) {
     const tbody = document.getElementById('lbTableBody');
     try {
-      const res = await fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(trackId)}`);
+      const res = await fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(trackId)}&_=${Date.now()}`, { cache: 'no-store' });
       const json = await res.json();
       if (json.ok && json.top_ghost && trackId === currentTrackId && (!currentTrackCfg || !currentTrackCfg.policeMode)) {
         activeGhost = json.top_ghost;
