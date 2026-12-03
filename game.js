@@ -10,53 +10,63 @@
   const CAR_SKINS = [
     {
       id: 'crimson', name: 'آتشین کلاسیک', color: '#ef4444', stripe: '#ffffff',
-      style: 'gt', reqMedals: 0,
-      desc: 'کوپه اسپرت سبک با باله عقب مسابقه‌ای و هندلینگ متعادل.',
-      tags: ['اسپرت GT', 'تعادل بالا', 'رایگان'],
+      style: 'gt', reqMedals: 0, sprite: 'assets/cars/car_red_5.png',
+      desc: 'فرمولای مسابقه‌ای قرمز کلاسیک با هندلینگ سریع و دقیق.',
+      tags: ['فرمولا F1', 'تعادل بالا', 'رایگان'],
     },
     {
       id: 'cobalt', name: 'کبالت مسابقه‌ای', color: '#3b82f6', stripe: '#bae6fd',
-      style: 'gt', reqMedals: 0,
-      desc: 'شاسی آبی کبالت با نوارهای یخی و چسبندگی بالا در پیچ‌ها.',
-      tags: ['تورینگ', 'کنترل دقیق', 'رایگان'],
+      style: 'gt', reqMedals: 0, sprite: 'assets/cars/car_blue_5.png',
+      desc: 'فرمولای آبی کبالت با چسبندگی عالی در پیچ‌های تند.',
+      tags: ['فرمولا GT', 'کنترل دقیق', 'رایگان'],
     },
     {
       id: 'emerald', name: 'سبز ونوم', color: '#10b981', stripe: '#ecfdf5',
-      style: 'gt', reqMedals: 2,
-      desc: 'ماشین سبز متالیک با شتاب نرم و پاسخ سریع فرمان.',
+      style: 'gt', reqMedals: 2, sprite: 'assets/cars/car_green_5.png',
+      desc: 'فرمولای سبز ونوم با شتاب نرم و پاسخ سریع فرمان.',
       tags: ['هایپرکار', 'اسپرت', '۲ مدال'],
     },
     {
       id: 'amber', name: 'رالی طلایی', color: '#f59e0b', stripe: '#1e293b',
-      style: 'rally', reqMedals: 4,
-      desc: 'مجهز به چراغ سقفی ۴ تایی مخصوص پیست‌های خاکی و کوهستان.',
-      tags: ['رالی WRC', 'لایت‌بار', '۴ مدال'],
+      style: 'rally', reqMedals: 4, sprite: 'assets/cars/car_yellow_5.png',
+      desc: 'فرمولای زرد رالی مخصوص پیست‌های خاکی و کوهستان.',
+      tags: ['رالی WRC', 'آفرود', '۴ مدال'],
     },
     {
-      id: 'violet', name: 'ویولت شب', color: '#8b5cf6', stripe: '#f5d0fe',
-      style: 'gt', reqMedals: 6,
-      desc: 'بدنه بنفش تیره با خطوط روشن و ثبات بالا در دریفت.',
-      tags: ['تیونینگ شب', 'نوار روشن', '۶ مدال'],
+      id: 'violet', name: 'کوپه آتشین', color: '#ef4444', stripe: '#f5d0fe',
+      style: 'gt', reqMedals: 6, sprite: 'assets/cars/car_red_1.png',
+      desc: 'کوپه اسپرت قرمز با ثبات بالا در دریفت‌های طولانی.',
+      tags: ['کوپه اسپرت', 'دریفت', '۶ مدال'],
     },
     {
-      id: 'police_car', name: 'رهگیر پلیس', color: '#0f172a', stripe: '#ffffff',
-      style: 'police', reqMedals: 8,
-      desc: 'مدل ویژه پلیس با آژیر قرمز و آبی سقفی و بدنه مشکی-سفید.',
-      tags: ['نسخه پلیس', 'چراغ گردان', '۸ مدال'],
+      id: 'police_car', name: 'رهگیر آبی', color: '#3b82f6', stripe: '#ffffff',
+      style: 'gt', reqMedals: 8, sprite: 'assets/cars/car_blue_1.png',
+      desc: 'کوپه آبی متالیک با سرعت بالا در مسیرهای مستقیم.',
+      tags: ['اسپرت', 'پرسرعت', '۸ مدال'],
     },
     {
       id: 'carbon', name: 'کربن مخفی', color: '#334155', stripe: '#ff4500',
-      style: 'gt', reqMedals: 12,
-      desc: 'بدنه خاکستری-تیتانیوم با رگه‌های نارنجی آتشین.',
+      style: 'gt', reqMedals: 12, sprite: 'assets/cars/car_black_5.png',
+      desc: 'فرمولای کربن مشکی مات مخصوص قهرمانان.',
       tags: ['نسخه ویژه', 'کربن مات', '۱۲ مدال'],
     },
     {
       id: 'gold', name: 'تاج طلا', color: '#fbbf24', stripe: '#ffffff',
-      style: 'gt', reqMedals: 16,
-      desc: 'مدل قهرمانان با رنگ طلایی خالص و باله مسابقه‌ای.',
+      style: 'gt', reqMedals: 16, sprite: 'assets/cars/car_yellow_1.png',
+      desc: 'سوپراسپرت طلایی قهرمانان.',
       tags: ['افسانه‌ای', 'طلایی', '۱۶ مدال'],
     },
   ];
+
+  const CAR_SPRITE_CACHE = {};
+  CAR_SKINS.forEach(sk => {
+    const img = new Image();
+    img.src = sk.sprite;
+    img.onload = () => {
+      if (typeof renderMenus === 'function' && racePhase === 'menu') renderMenus();
+    };
+    CAR_SPRITE_CACHE[sk.id] = img;
+  });
 
   const TRAIL_SKINS = [
     { id: 'smoke',   name: 'دود کلاسیک',  color: 'rgba(226,232,240,0.45)', reqMedals: 0 },
@@ -1020,6 +1030,36 @@
 
   // ==================== ULTRA-PRO OPEN-WHEEL FORMULA / BUGGY RENDERER ====================
   function drawCarSprite(cCtx, x, y, angle, skin, wheelAngle, alpha = 1, label = null, isPoliceUnit = false) {
+    const spriteImg = CAR_SPRITE_CACHE[skin.id];
+    if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
+      cCtx.save();
+      cCtx.globalAlpha = alpha;
+      cCtx.translate(x, y);
+      cCtx.rotate(angle + Math.PI / 2);
+
+      // Soft contact shadow
+      cCtx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+      cCtx.beginPath();
+      cCtx.ellipse(2, 3, 17, 27, 0, 0, Math.PI * 2);
+      cCtx.fill();
+
+      const aspect = spriteImg.naturalWidth / spriteImg.naturalHeight;
+      const drawH = 54;
+      const drawW = drawH * aspect;
+      cCtx.drawImage(spriteImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      cCtx.restore();
+
+      if (label) {
+        cCtx.save();
+        cCtx.font = '700 11px Peyda, sans-serif';
+        cCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+        cCtx.textAlign = 'center';
+        cCtx.fillText(label, x, y - 28);
+        cCtx.restore();
+      }
+      return;
+    }
+
     cCtx.save();
     cCtx.globalAlpha = alpha;
     cCtx.translate(x, y);
