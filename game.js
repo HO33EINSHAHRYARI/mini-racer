@@ -479,7 +479,9 @@
 
     document.getElementById('finishModal').classList.add('hidden');
     document.getElementById('hudTimer').textContent = '00:00.00';
-    document.getElementById('hudDelta').textContent = track.policeMode ? 'فرار از دستگیری!' : `طلا: ${formatTime(track.goldMs)}`;
+    document.getElementById('hudDelta').textContent = track.policeMode
+      ? 'فرار از دستگیری!'
+      : (activeGhost && activeGhost.time_ms ? `بهترین رکورد: ${formatTime(activeGhost.time_ms)}` : 'بهترین رکورد: ثبت نشده');
     document.getElementById('hudDelta').className = 'timer-delta';
     document.getElementById('hudDriftBadge').classList.remove('active');
 
@@ -853,14 +855,8 @@
         deltaEl.className = 'timer-delta delta-behind';
       }
     } else {
-      const diffGold = (raceElapsedMs - track.goldMs) / 1000;
-      if (diffGold <= 0) {
-        deltaEl.textContent = `طلا ${diffGold.toFixed(2)}s`;
-        deltaEl.className = 'timer-delta delta-ahead';
-      } else {
-        deltaEl.textContent = `+${diffGold.toFixed(2)}s تا طلا`;
-        deltaEl.className = 'timer-delta delta-behind';
-      }
+      deltaEl.textContent = 'اولین رکورد را ثبت کن!';
+      deltaEl.className = 'timer-delta';
     }
   }
 
@@ -1639,10 +1635,7 @@
     document.getElementById('dailyEnvTag').textContent = `چالش روزانه • ${envNames[todayCfg.env]}`;
     document.getElementById('dailyTrackTitle').textContent = `مسابقه امروز (${dateStrOffset(0)})`;
     document.getElementById('dailyTargetsRow').innerHTML = `
-      <span class="target-chip" id="dailyTopRecordChip" style="color:#34d399;border-color:rgba(52,211,153,0.35);">نفر اول: در حال بررسی...</span>
-      <span class="target-chip" style="color:#fbbf24;">طلا ${formatTime(todayTrack.goldMs)}</span>
-      <span class="target-chip" style="color:#cbd5e1;">نقره ${formatTime(todayTrack.silverMs)}</span>
-      <span class="target-chip" style="color:#d97706;">برنز ${formatTime(todayTrack.bronzeMs)}</span>
+      <span class="target-chip" id="dailyTopRecordChip" style="color:#34d399;border-color:rgba(52,211,153,0.35);">بهترین رکورد: در حال بررسی...</span>
     `;
     drawDailyHeroPreview(todayCfg);
     fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(todayCfg.id)}&_=${Date.now()}`, { cache: 'no-store' })
@@ -1651,9 +1644,9 @@
         const chip = document.getElementById('dailyTopRecordChip');
         if (!chip) return;
         if (j.ok && j.entries && j.entries.length > 0) {
-          chip.textContent = `نفر اول: ${j.entries[0].player} (${formatTime(j.entries[0].time_ms)})`;
+          chip.textContent = `بهترین رکورد: ${j.entries[0].player} (${formatTime(j.entries[0].time_ms)})`;
         } else {
-          chip.textContent = 'نفر اول: هنوز ثبت نشده';
+          chip.textContent = 'بهترین رکورد: هنوز ثبت نشده';
         }
       })
       .catch(() => {});
