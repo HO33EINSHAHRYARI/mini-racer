@@ -497,6 +497,7 @@
   }
 
   function resetRaceState() {
+    clearInputs();
     const startPt = track.pts[0];
     car.x = startPt.x;
     car.y = startPt.y;
@@ -947,6 +948,7 @@
 
   async function finishRace() {
     racePhase = 'finished';
+    clearInputs();
     const finalMs = Math.round(raceElapsedMs);
     if (audioCtx) {
       if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
@@ -1572,8 +1574,20 @@
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') inputState.right = false;
   });
 
+  function clearInputs() {
+    inputState.left = false;
+    inputState.right = false;
+    const l = document.getElementById('steerLeft');
+    const r = document.getElementById('steerRight');
+    if (l) l.classList.remove('active');
+    if (r) r.classList.remove('active');
+  }
+
   function updateTouchSteer(e) {
-    if (racePhase !== 'racing' && racePhase !== 'countdown') return;
+    if (racePhase !== 'racing' && racePhase !== 'countdown') {
+      clearInputs();
+      return;
+    }
     ensureAudio();
     let left = false, right = false;
     for (const t of e.touches) {
@@ -1587,12 +1601,11 @@
   }
   canvas.addEventListener('touchstart', updateTouchSteer, { passive: true });
   canvas.addEventListener('touchmove', updateTouchSteer, { passive: true });
-  canvas.addEventListener('touchend', updateTouchSteer, { passive: true });
-  canvas.addEventListener('touchcancel', () => {
-    inputState.left = false;
-    inputState.right = false;
-    document.getElementById('steerLeft').classList.remove('active');
-    document.getElementById('steerRight').classList.remove('active');
+  window.addEventListener('touchend', updateTouchSteer, { passive: true });
+  window.addEventListener('touchcancel', clearInputs, { passive: true });
+  window.addEventListener('blur', clearInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearInputs();
   });
 
   // ==================== UI & MENU WIRING ====================
@@ -1643,6 +1656,7 @@
 
   window.openMainMenu = function () {
     racePhase = 'menu';
+    clearInputs();
     if (audioCtx) {
       if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
       if (driftGain) driftGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
