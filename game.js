@@ -1503,7 +1503,7 @@
     document.getElementById('menuModal').classList.add('hidden');
 
     activeGhost = (!cfg.policeMode && saveState.ghosts[cfg.id])
-      ? { player: 'بهترین شما', car: saveState.car, frames: saveState.ghosts[cfg.id] }
+      ? { player: 'بهترین شما', car: saveState.car, time_ms: saveState.bestTimes[cfg.id] || null, frames: saveState.ghosts[cfg.id] }
       : null;
 
     resetRaceState();
@@ -1639,11 +1639,24 @@
     document.getElementById('dailyEnvTag').textContent = `چالش روزانه • ${envNames[todayCfg.env]}`;
     document.getElementById('dailyTrackTitle').textContent = `مسابقه امروز (${dateStrOffset(0)})`;
     document.getElementById('dailyTargetsRow').innerHTML = `
+      <span class="target-chip" id="dailyTopRecordChip" style="color:#34d399;border-color:rgba(52,211,153,0.35);">نفر اول: در حال بررسی...</span>
       <span class="target-chip" style="color:#fbbf24;">طلا ${formatTime(todayTrack.goldMs)}</span>
       <span class="target-chip" style="color:#cbd5e1;">نقره ${formatTime(todayTrack.silverMs)}</span>
       <span class="target-chip" style="color:#d97706;">برنز ${formatTime(todayTrack.bronzeMs)}</span>
     `;
     drawDailyHeroPreview(todayCfg);
+    fetch(`api.php?action=get_leaderboard&track=${encodeURIComponent(todayCfg.id)}&_=${Date.now()}`, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(j => {
+        const chip = document.getElementById('dailyTopRecordChip');
+        if (!chip) return;
+        if (j.ok && j.entries && j.entries.length > 0) {
+          chip.textContent = `نفر اول: ${j.entries[0].player} (${formatTime(j.entries[0].time_ms)})`;
+        } else {
+          chip.textContent = 'نفر اول: هنوز ثبت نشده';
+        }
+      })
+      .catch(() => {});
 
     // Last 6 days daily history
     const dailyGrid = document.getElementById('dailyHistoryGrid');
